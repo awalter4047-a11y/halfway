@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halfway</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful, confident, quick, a daily ritual.
+   IDEA: a balance beam; two words at the ends, your word is the fulcrum.
+   PICTURE: one big coral-to-blue beam with a notch at the middle where your word lands.
+   COLOUR and TYPE: white ground, coral #ff5a3c and blue #2f5bff, violet #8a3cff where they meet; Unbounded + DM Sans.
+   LAYOUT: one centred column, beam as the hero, input under it, results below. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#110f1a);--ink:light-dark(#15131f,#f3f1fb);--mute:light-dark(#6b6780,#a19cb8);--line:light-dark(#e7e4f0,#2a2638);--card:light-dark(#f6f4fb,#1b1828);--a:#ff5a3c;--b:#2f5bff;--mid:#8a3cff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:Unbounded,"DM Sans",sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+button,input{font:inherit}
+.wrap{max-width:760px;margin:0 auto;padding:clamp(20px,4vw,44px) max(5vw,16px) 60px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+header h1{font-size:clamp(34px,6vw,50px);font-weight:800;background:linear-gradient(90deg,var(--a),var(--mid) 50%,var(--b));-webkit-background-clip:text;background-clip:text;color:transparent}
+.meta{color:var(--mute);font-size:14px;text-align:right}
+.modes{display:flex;gap:6px;margin-top:6px;justify-content:flex-end}
+.chip{border:1.5px solid var(--line);background:transparent;color:var(--ink);border-radius:99px;padding:6px 14px;min-height:36px;cursor:pointer;font-size:14px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.how{color:var(--mute);margin:0 0 20px;max-width:60ch}
+</style>
+<div class="wrap">
+<header>
+  <div><h1>Halfway</h1></div>
+  <div class="meta"><div id="dayLabel">Daily puzzle</div>
+    <div class="modes"><button class="chip" id="mDaily" aria-pressed="true">Daily</button><button class="chip" id="mFree" aria-pressed="false">Unlimited</button></div></div>
+</header>
+<p class="how">Find the word that lands on the target. Seven pairs, harder and faster each round.</p>
+
+<style>
+.board{background:var(--card);border-radius:24px;padding:clamp(18px,4vw,34px)}
+.dots{display:flex;gap:6px;margin-bottom:22px}
+.dots i{flex:1;height:6px;border-radius:9px;background:var(--line)}
+.dots i.on{background:var(--ink)}.dots i.hi{background:var(--mid)}.dots i.md{background:#b98cff}.dots i.lo{background:var(--mute)}
+.rtop{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;margin-bottom:6px}
+.rl{font-weight:700}.rl[data-t="1"]{color:var(--mid)}.rl[data-t="2"]{color:var(--a)}
+.tsec{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+.timer{height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin-bottom:24px}
+.timer i{display:block;height:100%;width:100%;background:var(--ink);border-radius:9px}
+.timer.low i{background:var(--a)}
+.ends{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:end;gap:10px;margin-bottom:14px}
+.ends .big{font-size:40px;font-weight:800;white-space:nowrap;overflow:hidden}
+.ends .l{color:var(--a)}.ends .r{color:var(--b);text-align:right}
+.ends .mw{font-size:13px;color:var(--mute);padding-bottom:6px;text-align:center}
+.aim{font-weight:700;font-size:15px;margin-bottom:2px}
+.aim[data-side=a]{color:var(--a)}.aim[data-side=b]{color:var(--b)}.aim[data-side=m]{color:var(--mute);font-weight:500}
+.notch,.zone{transition:left .5s ease}
+.beam{position:relative;height:96px;margin:4px 0 18px}
+.bar{position:absolute;left:0;right:0;top:44px;height:10px;border-radius:9px;background:linear-gradient(90deg,var(--a),var(--mid) 50%,var(--b))}
+.notch{position:absolute;left:50%;top:30px;width:2px;height:38px;margin-left:-1px;background:var(--ink);opacity:.35}
+.zone{position:absolute;left:44%;width:12%;top:38px;height:22px;border-radius:9px;border:1.5px dashed var(--ink);opacity:.25}
+.crowd{position:absolute;top:44px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--bg);border:2px solid var(--ink);opacity:.55}
+.pin{position:absolute;top:0;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;transition:left 1s cubic-bezier(.2,.9,.2,1.15);opacity:0}
+.pin.show{opacity:1}
+.pin b{background:var(--ink);color:var(--bg);border-radius:10px;padding:3px 10px;font-size:15px;white-space:nowrap;max-width:46vw;overflow:hidden;text-overflow:ellipsis}
+.pin span{width:22px;height:22px;border-radius:50%;background:var(--bg);border:5px solid var(--ink);margin-top:10px}
+form{display:flex;gap:10px}
+form input{flex:1;font-size:18px;padding:14px 16px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);min-height:52px}
+form input:focus-visible,button:focus-visible{outline:3px solid var(--mid);outline-offset:2px}
+.go{border:0;border-radius:14px;padding:0 22px;min-height:52px;background:var(--ink);color:var(--bg);font-weight:700;cursor:pointer}
+.go:disabled{opacity:.5;cursor:default}
+.msg{min-height:24px;margin-top:10px;color:var(--mute);font-size:15px}
+.result{display:none;margin-top:16px;gap:16px;align-items:center;grid-template-columns:auto minmax(0,1fr) auto}
+.result.show{display:grid}
+.result .big{font-size:44px;font-weight:800;color:var(--mid)}
+.result .note{font-size:15px}.result .others{font-size:13px;color:var(--mute);margin-top:4px}
+@media(max-width:600px){form{flex-direction:column}.result{grid-template-columns:auto minmax(0,1fr)}.result .go{grid-column:1/-1}}
+</style>
+<section class="board" id="board">
+  <div class="dots" id="dots"></div>
+  <div class="rtop"><span class="rl" id="rlabel">Round 1 of 7</span><span class="tsec" id="tsec">30s</span></div>
+  <div class="timer" id="timer"><i id="tfill"></i></div>
+  <div class="ends"><div class="big l" id="wa">puppy</div><div class="mw" id="mw">halfway</div><div class="big r" id="wb">wolf</div></div>
+  <div class="aim" id="aim" data-side="m">Aim for the exact middle</div>
+  <div class="beam" id="beam"><div class="bar"></div><div class="zone" id="zone"></div><div class="notch" id="notch"></div><div id="crowd"></div>
+    <div class="pin" id="pin"><b id="pinw"></b><span></span></div></div>
+  <form id="f" autocomplete="off"><input id="w" maxlength="30" placeholder="Your halfway word" aria-label="Your halfway word"><button class="go" id="sub">Place it</button></form>
+  <div class="msg" id="msg" role="status"></div>
+  <div class="result" id="res"><div class="big" id="pts">0</div><div><div class="note" id="note"></div><div class="others" id="others"></div></div><button class="go" id="next">Next pair</button></div>
+</section>
+
+<style>
+.end{display:none;margin-top:22px}.end.show{display:block}
+.end h2{font-size:clamp(26px,4.5vw,36px);margin-bottom:6px}
+.end .sub{color:var(--mute);margin:0 0 16px}
+.rows{display:grid;gap:8px;margin-bottom:18px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 48px;gap:10px;align-items:center;padding:10px 14px;border-radius:14px;background:var(--card)}
+.row .p{font-size:14px;color:var(--mute);overflow-wrap:anywhere}.row .y{font-weight:700;overflow-wrap:anywhere}.row .s{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.acts{display:flex;gap:10px;flex-wrap:wrap}
+.ghost{background:transparent;color:var(--ink);border:2px solid var(--ink)}
+.foot{color:var(--mute);font-size:13px;margin-top:26px}
+</style>
+<section class="end" id="end">
+  <h2 id="endT">Done for today</h2>
+  <p class="sub" id="endS"></p>
+  <div class="rows" id="rows"></div>
+  <div class="acts"><button class="go" id="share">Copy result</button><button class="go ghost" id="again">Play an unlimited set</button></div>
+</section>
+<p class="foot">A small AI model running in your browser judges where each word lands. Nothing you type leaves your device.</p>
+</div>
+
+<script>
+{
+const TIERS=[[["museum","playground"],["lighthouse","campfire"],["passport","diary"],["umbrella","roof"],["vaccine","armor"],["mirror","window"],["applause","silence"],["bridge","wall"],["recipe","experiment"],["compass","conscience"],["anchor","sail"],["teacher","gardener"],["alarm clock","lullaby"],["fossil","photograph"],["referee","judge"],["fence","handshake"],["receipt","souvenir"],["password","secret"],["blueprint","ruins"],["vending machine","waiter"],["spice","gossip"],["costume","uniform"],["map","rumor"],["thermometer","mood ring"],["scaffold","crutch"],["library","attic"],["ambulance","pizza delivery"],["cathedral","stadium"],["hammock","office chair"],["highway","vein"],["beehive","factory"],["orchestra","kitchen"],["chessboard","battlefield"],["subway","bloodstream"],["harbor","airport"],["tattoo","signature"],["postcard","selfie"],["statue","mannequin"],["comet","firework"],["cactus","hedgehog"],["piano","typewriter"],["mailbox","inbox"],["campfire","television"],["trophy","scar"],["jail","monastery"],["carousel","orbit"],["quilt","mosaic"],["lantern","smartphone"],["tightrope","budget"],["sandcastle","empire"],["crayon","scalpel"],["menu","map"],["wallet","memory"],["raincoat","excuse"],["snowflake","fingerprint"],["ticket","invitation"],["cage","nest"],["lock","riddle"],["zipper","stitch"],["balloon","promise"],["puzzle","marriage"],["treadmill","routine"],["river","timeline"],["seed","rumor"],["matchstick","temper"],["ladder","resume"],["envelope","gift"],["stethoscope","microphone"],["pillow","hug"],["bookmark","tattoo"],["vault","diary"],["dam","patience"],["volcano","teenager"],["battery","breakfast"],["coffee","alarm clock"],["nest","apartment"],["sponge","memory"],["mask","smile"],["puppet","employee"],["crown","hard hat"],["tent","castle"],["mirror","biography"],["cliff","deadline"],["knot","argument"],["flashlight","question"],["scarecrow","security guard"],["bubble","reputation"],["compass","mentor"],["glue","friendship"],["weather vane","politician"],["ruler","rulebook"],["hourglass","candle"],["lifeboat","loan"],["magnifying glass","gossip"],["faucet","storyteller"],["thermostat","parent"],["seatbelt","curfew"],["sundial","smartwatch"],["sketch","skyscraper"],["eraser","forgiveness"],["umbrella","bodyguard"],["calendar","diary"],["elevator","promotion"],["escalator","career"],["fireplace","sun"],["candle","lighthouse"],["sweater","armor"],["blanket","fortress"],["tea kettle","volcano"],["toaster","sunburn"],["microwave","campfire"],["refrigerator","winter"],["window","television"],["curtain","eyelid"],["basement","subconscious"],["attic","memory"],["hallway","waiting room"],["stairs","ladder"],["doormat","apology"],["mailbox","mouth"],["newspaper","gossip"],["textbook","teacher"],["dictionary","translator"],["encyclopedia","grandparent"],["notebook","brain"],["pencil","voice"],["marker","tattoo"],["chalkboard","sand"],["stapler","marriage"],["paperclip","hug"],["scissors","divorce"],["tape","bandage"],["calculator","abacus"],["metronome","drummer"],["violin","cat"],["harp","rain"],["guitar","campfire"],["speaker","preacher"],["headphones","earplugs"],["radio","gossip"],["photograph","memory"],["film","dream"],["projector","storyteller"],["mouse","remote"],["charger","coffee"],["battery","sleep"],["wifi","air"],["password","key"],["email","postcard"],["emoji","facial expression"],["meme","joke"],["hashtag","label"],["streaming","river"],["bakery","laboratory"],["greenhouse","nursery"],["prison","school"],["hospital","hotel"],["airport","mall"],["train station","church"],["gym","factory"],["spa","hospital"],["forest","cathedral"],["island","prison"],["mountain","staircase"],["valley","bowl"],["canyon","scar"],["cave","womb"],["beach","doormat"],["swamp","soup"],["meadow","carpet"],["waterfall","shower"],["glacier","freezer"],["volcano","oven"],["geyser","kettle"],["iceberg","secret"],["coral reef","city"],["rainforest","lung"]],[["nostalgia","anticipation"],["rumor","fact"],["habit","ritual"],["luck","skill"],["boredom","panic"],["apology","revenge"],["tradition","trend"],["curiosity","obsession"],["patience","surrender"],["envy","admiration"],["certainty","faith"],["chaos","bureaucracy"],["loneliness","solitude"],["instinct","logic"],["mercy","justice"],["flirting","negotiation"],["pride","shame"],["promise","threat"],["hobby","career"],["gratitude","debt"],["courage","recklessness"],["silence","lie"],["innocence","wisdom"],["satire","propaganda"],["advice","command"],["doubt","denial"],["hope","plan"],["grief","gratitude"],["jealousy","love"],["fame","infamy"],["nostalgia","regret"],["wonder","fear"],["ambition","greed"],["kindness","weakness"],["honesty","cruelty"],["freedom","loneliness"],["routine","rut"],["confidence","arrogance"],["humility","insecurity"],["ego","identity"],["shame","guilt"],["joy","relief"],["anger","passion"],["calm","numbness"],["trust","naivety"],["loyalty","obedience"],["respect","fear"],["discipline","punishment"],["play","work"],["rest","laziness"],["hunger","desire"],["rivalry","friendship"],["gossip","news"],["art","craft"],["talent","practice"],["genius","madness"],["fate","choice"],["chance","destiny"],["memory","imagination"],["dream","goal"],["wish","prayer"],["secret","lie"],["privacy","secrecy"],["tolerance","acceptance"],["sympathy","empathy"],["pity","compassion"],["charm","manipulation"],["persuasion","force"],["leadership","control"],["authority","influence"],["wealth","comfort"],["poverty","simplicity"],["success","happiness"],["failure","lesson"],["risk","adventure"],["safety","boredom"],["home","prison"],["belonging","conformity"],["rebellion","growth"],["youth","naivety"],["age","experience"],["beauty","truth"],["fashion","identity"],["taste","snobbery"],["wit","sarcasm"],["humor","denial"],["irony","hypocrisy"],["modesty","shyness"],["kindness","politeness"],["charity","guilt"],["justice","vengeance"],["law","morality"],["rule","suggestion"],["habit","addiction"],["focus","obsession"],["patience","procrastination"],["worry","preparation"],["intuition","prejudice"],["opinion","fact"],["belief","knowledge"],["myth","history"],["legend","rumor"],["tradition","habit"],["celebration","ritual"],["grief","love"],["loss","freedom"],["forgiveness","forgetting"],["guilt","responsibility"],["duty","desire"],["passion","hobby"],["obsession","devotion"],["crush","love"],["friendship","romance"],["attraction","admiration"],["affection","respect"],["boredom","peace"],["excitement","anxiety"],["stress","motivation"],["fear","excitement"],["awe","terror"],["surprise","shock"],["disappointment","heartbreak"],["contentment","complacency"],["competition","cooperation"],["ego","confidence"],["silence","peace"],["noise","energy"],["solitude","freedom"],["gossip","storytelling"],["teaching","preaching"],["learning","remembering"],["wisdom","cynicism"],["optimism","denial"],["pessimism","realism"],["sincerity","vulnerability"],["power","responsibility"],["privilege","luck"],["merit","luck"],["effort","talent"],["fairness","equality"],["generosity","foolishness"],["thrift","greed"],["curiosity","nosiness"],["flattery","kindness"],["criticism","advice"],["praise","bribery"],["gift","bribe"],["debt","obligation"],["favor","trade"],["hope","naivety"],["grudge","memory"],["pride","dignity"],["honor","reputation"],["fame","legacy"],["legacy","inheritance"],["ambition","purpose"],["meaning","purpose"],["chaos","creativity"],["order","control"],["balance","compromise"],["compromise","defeat"],["victory","relief"],["defeat","lesson"],["apology","excuse"],["excuse","lie"],["truth","opinion"],["fiction","lie"],["story","memory"],["gossip","truth"],["candor","rudeness"],["tact","dishonesty"],["diplomacy","cowardice"],["bravery","stubbornness"],["stubbornness","loyalty"],["loyalty","habit"],["habit","identity"],["identity","costume"],["role","self"],["character","reputation"],["integrity","rigidity"],["flexibility","weakness"],["resilience","denial"],["strength","stubbornness"],["grace","forgiveness"],["elegance","simplicity"],["luxury","waste"],["minimalism","poverty"],["abundance","greed"],["scarcity","creativity"],["hunger","ambition"],["comfort","stagnation"],["change","loss"],["progress","destruction"],["innovation","theft"],["inspiration","imitation"],["originality","strangeness"],["weirdness","genius"],["normal","boring"],["adventure","danger"],["danger","thrill"],["thrill","fear"],["courage","fear"],["caution","cowardice"],["wisdom","age"],["knowledge","power"],["information","gossip"],["curiosity","science"],["wonder","religion"],["awe","humility"],["gratitude","humility"],["contentment","peace"]],[["gravity","grief"],["entropy","gossip"],["origami","diplomacy"],["jazz","mitochondria"],["fog","forgetting"],["echo","inheritance"],["velvet","melancholy"],["algebra","ballet"],["tide","debt"],["rust","regret"],["static","anxiety"],["latitude","freedom"],["photosynthesis","charity"],["fermentation","rumor"],["eclipse","betrayal"],["quarantine","nostalgia"],["metronome","heartbreak"],["vertigo","ambition"],["compost","forgiveness"],["prism","translation"],["inertia","tradition"],["fever","inspiration"],["erosion","patience"],["sonar","intuition"],["vaccine","irony"],["osmosis","gossip"],["magnetism","charisma"],["friction","argument"],["evaporation","forgetting"],["combustion","rage"],["gravity","habit"],["orbit","obsession"],["decay","nostalgia"],["mutation","rebellion"],["camouflage","politeness"],["hibernation","procrastination"],["migration","homesickness"],["pollination","gossip"],["photosynthesis","ambition"],["vaccine","criticism"],["antibody","skepticism"],["fossil","grudge"],["sediment","memory"],["glacier","grudge"],["avalanche","panic"],["earthquake","revelation"],["tsunami","applause"],["drought","loneliness"],["monsoon","grief"],["thunder","applause"],["lightning","insight"],["rainbow","apology"],["frost","rejection"],["spring","forgiveness"],["autumn","retirement"],["dawn","epiphany"],["midnight","secret"],["shadow","conscience"],["echo","tradition"],["reflection","regret"],["refraction","misunderstanding"],["static","gossip"],["voltage","ambition"],["circuit","routine"],["firewall","boundary"],["password","intimacy"],["algorithm","habit"],["glitch","accident"],["bug","flaw"],["cache","memory"],["download","education"],["upload","confession"],["buffer","patience"],["pixel","detail"],["encryption","flirting"],["compost","memory"],["yeast","ambition"],["marinade","patience"],["simmer","resentment"],["boil","rage"],["freezer","grudge"],["recipe","genetics"],["spice","personality"],["salt","sarcasm"],["sugar","flattery"],["bitterness","wisdom"],["scaffolding","parenting"],["foundation","childhood"],["demolition","breakup"],["renovation","reinvention"],["mortgage","promise"],["interest rate","resentment"],["inflation","ego"],["bankruptcy","exhaustion"],["dividend","kindness"],["tax","guilt"],["chess","courtship"],["checkmate","proposal"],["tennis","argument"],["marathon","grief"],["relay","inheritance"],["referee","conscience"],["goalie","skepticism"],["compass","morality"],["anchor","childhood"],["lighthouse","mentor"],["shipwreck","divorce"],["harbor","forgiveness"],["current","peer pressure"],["tide","mood"],["coral","community"],["plankton","rumor"],["octopus","multitasking"],["chameleon","diplomat"],["peacock","resume"],["termite","procrastination"],["spider web","networking"],["cocoon","adolescence"],["metamorphosis","graduation"],["hive","bureaucracy"],["swarm","trend"],["herd","conformity"],["wolf pack","family"],["parasite","flattery"],["symbiosis","marriage"],["mitosis","franchise"],["DNA","tradition"],["enzyme","teacher"],["neuron","rumor"],["reflex","prejudice"],["adrenaline","deadline"],["fever","crush"],["scar","wisdom"],["bruise","regret"],["placebo","hope"],["anesthesia","denial"],["x-ray","honesty"],["pulse","rhythm"],["symphony","ecosystem"],["haiku","text message"],["sonnet","proposal"],["cliffhanger","limbo"],["footnote","sibling"],["punctuation","etiquette"],["comma","breath"],["period","divorce"],["question mark","toddler"],["exclamation point","espresso"],["typo","accident"],["draft","adolescence"],["sequel","rebound"],["rerun","nostalgia"],["trailer","first date"],["credits","funeral"],["spotlight","scrutiny"],["understudy","backup plan"],["encore","second chance"],["mask","persona"],["curtain","secret"],["stage fright","vertigo"],["black hole","procrastination"],["supernova","breakup"],["nebula","childhood"],["comet","celebrity"],["satellite","sidekick"],["telescope","hindsight"],["gravity well","addiction"],["wormhole","daydream"],["big bang","epiphany"],["vacuum","loneliness"],["half-life","grudge"],["isotope","twin"],["catalyst","mentor"],["equilibrium","marriage"],["oxidation","aging"],["distillation","editing"],["crystallization","decision"],["sediment","tradition"],["magma","anger"],["lava","gossip"],["quicksand","debt"],["tundra","indifference"],["savanna","freedom"],["oasis","vacation"],["mirage","ambition"],["fjord","scar"],["delta","retirement"],["estuary","adolescence"],["volcano","creativity"],["geyser","laughter"],["stalactite","patience"],["fault line","family secret"],["plate tectonics","divorce"],["continental drift","friendship"],["spreadsheet","poetry"],["calculus","heartbreak"],["statistics","gossip"],["geometry","etiquette"],["probability","faith"],["fraction","divorce"],["zero","silence"],["infinity","grief"],["prime number","introvert"],["decimal","compromise"],["variable","teenager"],["equation","marriage"],["graph","biography"],["histogram","crowd"],["outlier","genius"],["average","conformity"],["sample","first impression"],["hypothesis","crush"],["experiment","dating"],["control group","sibling"],["peer review","gossip"],["footnote","conscience"],["bibliography","family tree"],["citation","compliment"],["abstract","small talk"],["appendix","regret"],["lullaby","anesthesia"],["ballad","obituary"],["anthem","protest"],["chorus","crowd"],["solo","divorce"],["duet","marriage"],["harmony","friendship"],["dissonance","argument"],["crescendo","tantrum"],["rest note","sabbatical"],["tempo","heartbeat"],["remix","reincarnation"],["cover song","impersonation"],["encore","relapse"],["playlist","autobiography"],["static","insomnia"],["fog","jealousy"],["snow","silence"],["hail","criticism"],["drizzle","sadness"],["heat wave","crush"],["breeze","flirting"],["hurricane","toddler"],["humidity","awkwardness"],["forecast","horoscope"],["thermostat","temperament"],["sunrise","apology"],["sunset","goodbye"],["bread","friendship"],["soup","comfort"],["espresso","panic"],["honey","flattery"],["vinegar","criticism"],["dough","childhood"],["leftovers","nostalgia"],["buffet","freedom"],["spoiled milk","grudge"],["caramel","nostalgia"],["popcorn","gossip"],["toast","routine"],["wine","aging"],["cheese","wisdom"]]];
+const PLAN=[0,0,1,1,2,2,2],TIMES=[20,18,16,14,12,11,10],TNAME=['Warm-up','Tricky','Brutal'];
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const now=new Date(),dayKey=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+const dayNum=Math.round((new Date(now.getFullYear(),now.getMonth(),now.getDate())-new Date(2026,11,8))/864e5)+1;
+function rng(seed){return()=>{seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296}}
+function shuf(arr,r){const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const CNT=[2,2,3],PERM=TIERS.map((x,k)=>shuf(x,rng(1009+k*7919)));
+const pkey=p=>[p[0],p[1]].sort().join('|');
+function finishSet(pairs,r){return pairs.map((p,i)=>{const q=r()<.5?p:[p[1],p[0]];return [q[0],q[1],i===0?50:10+5*Math.floor(r()*17)]})}
+function dailySet(){const d=Math.abs(dayNum-1),used=[0,0,0];
+  const pairs=PLAN.map(k=>{const n=PERM[k].length;return PERM[k][(d*CNT[k]+used[k]++)%n]});return finishSet(pairs,rng(dayNum*7919+17))}
+function freeSet(){let seen=[];try{seen=JSON.parse(localStorage.getItem('halfway-seen'))||[]}catch(e){}
+  const block=new Set(seen.concat(dailySet().map(pkey))),r=rng(Date.now()%4294967296),used=[0,0,0],pools=[];
+  for(let k=0;k<3;k++){let pool=TIERS[k].filter(p=>!block.has(pkey(p)));
+    if(pool.length<CNT[k]){const tk=new Set(TIERS[k].map(pkey));seen=seen.filter(x=>!tk.has(x));pool=TIERS[k].slice()}
+    pools.push(shuf(pool,r))}
+  const pairs=PLAN.map(k=>pools[k][used[k]++]);seen=seen.concat(pairs.map(pkey));
+  try{localStorage.setItem('halfway-seen',JSON.stringify(seen))}catch(e){}
+  return finishSet(pairs,r)}
+function tLabel(a,b,t){return t===50?'halfway':t<50?`${t}% from ${a}`:`${100-t}% from ${b}`}
+const load=()=>{try{return JSON.parse(localStorage.getItem('halfway-v4'))||{}}catch(e){return{}}};
+const save=s=>{try{localStorage.setItem('halfway-v4',JSON.stringify(s))}catch(e){}};
+const crowdKey=dayKey+'v4';
+function aimText(a,b,t){return t===50?'Aim for the exact middle':t<50?`Aim ${t}% of the way from ${a}, so it leans toward ${a}`:`Aim ${100-t}% of the way from ${b}, so it leans toward ${b}`}
+let store=load();
+if(store.day!==dayKey){store={...store,day:dayKey,answers:[]}}
+let mode='daily',set=dailySet(),answers=store.answers||[],idx=answers.length,busy=false;
+let db=null,uid=null,crowd={},lastMine=null;
+$('dayLabel').textContent=`Daily #${dayNum}`;
+
+function renderDots(){$('dots').innerHTML=set.map((_,i)=>{const a=answers[i];const c=a?(a.s>=85?'hi':a.s>=60?'md':'lo'):(i===idx?'on':'');return `<i class="${c}"></i>`}).join('')}
+function renderCrowd(i){const el=$('crowd');el.innerHTML='';if(mode!=='daily'||!answers[i])return;const list=(crowd[i]||[]);list.forEach(o=>{const d=document.createElement('i');d.className='crowd';d.style.left=Math.max(0,Math.min(100,o.pos))+'%';d.title=o.w;el.appendChild(d)});
+  $('others').textContent=list.length?`Others said: ${list.slice(0,8).map(o=>o.w).join(', ')}`:(db?'No one else has placed a word here yet.':'')}
+function fitEnds(){const els=[$('wa'),$('wb')];let size=Math.max(22,Math.min(40,window.innerWidth*0.05));
+  els.forEach(e=>e.style.fontSize=size+'px');
+  while(size>13&&els.some(e=>e.scrollWidth>e.clientWidth+1)){size-=1;els.forEach(e=>e.style.fontSize=size+'px')}}
+const fitRO=new ResizeObserver(()=>fitEnds());fitRO.observe(document.body);
+let tLeft=0,tTotal=0,tLast=0,tRaf=0;
+function tick(){const n=performance.now();tLeft-=(n-tLast)/1000;tLast=n;
+  if(tLeft<=0){tLeft=0;drawTimer();return timeUp()}drawTimer();tRaf=requestAnimationFrame(tick)}
+function drawTimer(){$('tfill').style.width=(100*tLeft/tTotal)+'%';$('tsec').textContent=Math.ceil(tLeft)+'s';$('timer').classList.toggle('low',tLeft<=6)}
+function startTimer(){cancelAnimationFrame(tRaf);tLast=performance.now();tRaf=requestAnimationFrame(tick)}
+function stopTimer(){cancelAnimationFrame(tRaf)}
+function timeUp(){if(busy)return;const r={w:'',pos:50,rel:0,s:0,note:'Out of time. The beam tipped over.',out:true};answers[idx]=r;
+  if(mode==='daily'){store.answers=answers;save(store);pushCrowd()}
+  $('msg').textContent='';$('f').style.display='none';$('pts').textContent='0';$('note').textContent=r.note;
+  $('next').textContent=idx===set.length-1?'See results':'Next pair';$('res').classList.add('show');renderCrowd(idx);renderDots();$('next').focus()}
+function showPair(){
+  stopTimer();
+  if(idx>=set.length)return finish();
+  const [a,b,t]=set[idx];$('wa').textContent=a;$('wb').textContent=b;
+  $('mw').textContent=t===50?'halfway':t<50?`← ${t}%`:`${100-t}% →`;
+  fitEnds();
+  $('aim').textContent=aimText(a,b,t);$('aim').dataset.side=t===50?'m':t<50?'a':'b';
+  $('notch').style.left=t+'%';$('zone').style.left=(t-6)+'%';
+  $('rlabel').textContent=`Round ${idx+1} of 7 · ${TNAME[PLAN[idx]]}`;$('rlabel').dataset.t=PLAN[idx];
+  tTotal=tLeft=TIMES[idx];drawTimer();if(embed)startTimer();
+  $('pin').classList.remove('show');$('pin').style.left='50%';$('res').classList.remove('show');$('crowd').innerHTML='';
+  $('f').style.display='';$('w').value='';$('msg').textContent='';$('end').classList.remove('show');$('board').style.display='';
+  renderDots();setTimeout(()=>$('w').focus(),50)}
+function place(a){$('pinw').textContent=a.w;$('pin').classList.add('show');requestAnimationFrame(()=>{$('pin').style.left=Math.max(4,Math.min(96,a.pos))+'%'})}
+
+// ---- Scoring settings (tweak these to tune difficulty) ----
+const SHARP=7;          // higher = words get pushed further toward whichever end they are closer to
+const REL_FLOOR=0.12;   // average similarity below this counts as "unrelated" (0 points)
+const REL_FULL=0.32;    // average similarity at or above this gets full credit
+const MODEL='Xenova/all-MiniLM-L6-v2';
+const LIB='https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
+let embed=null;const vcache=new Map();
+async function vec(words){const need=words.filter(x=>!vcache.has(x));
+  if(need.length){const out=await embed(need,{pooling:'mean',normalize:true});const rows=out.tolist();need.forEach((x,i)=>vcache.set(x,rows[i]))}
+  return words.map(x=>vcache.get(x))}
+const dot=(u,v)=>u.reduce((t,x,i)=>t+x*v[i],0);
+async function judge(a,b,w,t){
+  const [va,vb,vw]=await vec([a,b,w]);const sa=dot(vw,va),sb=dot(vw,vb);
+  const pos=Math.round(100/(1+Math.exp(SHARP*(sa-sb))));
+  const g=Math.sqrt(Math.max(sa,0)*Math.max(sb,0));const rel=Math.round(100*Math.max(0,Math.min(1,(g-REL_FLOOR)/(REL_FULL-REL_FLOOR))));
+  const close=Math.max(0,100-2*Math.abs(pos-t)),s=Math.round(close*rel/100);
+  const note=rel<30?'That word is not very connected to either end.':Math.abs(pos-t)<=5?'Right on target.':pos<t?`Leaned too far toward ${a}.`:`Leaned too far toward ${b}.`;
+  return{w,pos,rel,s,note}}
+
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();if(busy)return;
+  const w=$('w').value.trim().toLowerCase().replace(/\s+/g,' ');const [a,b,t]=set[idx];
+  if(!w){$('msg').textContent='Type a word first.';return}
+  if(w.split(' ').length>2||!/^[\p{L}' -]+$/u.test(w)){$('msg').textContent='One word please, two at most, letters only.';return}
+  if(w===a||w===b||w.includes(a)||w.includes(b)){$('msg').textContent='Not one of the end words. Try something in between.';return}
+  if(!embed){$('msg').textContent='The word model is still loading. One moment.';return}
+  busy=true;stopTimer();$('sub').disabled=true;$('msg').textContent='Weighing it…';
+  try{
+    const r=await judge(a,b,w,t);answers[idx]=r;
+    if(mode==='daily'){store.answers=answers;save(store);pushCrowd()}
+    $('msg').textContent='';$('f').style.display='none';place(r);
+    $('pts').textContent=r.s;$('note').textContent=r.note||'';$('next').textContent=idx===set.length-1?'See results':'Next pair';
+    $('res').classList.add('show');renderCrowd(idx);renderDots();$('next').focus();
+  }catch(err){$('msg').textContent='Could not score that one. Press Place it to try again.';if(tLeft>0)startTimer()}
+  busy=false;$('sub').disabled=false});
+$('next').addEventListener('click',()=>{idx++;showPair()});
+
+function grade(s){return s>=85?'🟪':s>=60?'🟦':s>=30?'🟧':'⬜'}
+function finish(){
+  $('board').style.display='none';renderDots();
+  const tot=answers.reduce((t,a)=>t+a.s,0);
+  $('endT').textContent=mode==='daily'?`Daily #${dayNum}: ${tot} / 700`:`Unlimited: ${tot} / 700`;
+  const best=answers.reduce((m,a)=>a.s>m.s?a:m,answers[0]);const bs=best.out?'':` Best balance: "${best.w}".`;
+  $('endS').textContent=(tot>=500?'Dead centre.':tot>=320?'Solid footing.':'Wobbly beam today.')+bs;
+  $('rows').innerHTML='';set.forEach((p,i)=>{const a=answers[i];const r=document.createElement('div');r.className='row';
+    const c1=document.createElement('div');c1.className='p';c1.textContent=`${p[0]} · ${p[1]}`+(p[2]===50?'':` (${tLabel(p[0],p[1],p[2])})`);
+    const c2=document.createElement('div');c2.className='y';c2.textContent=a.out?'Out of time':a.w;
+    const c3=document.createElement('div');c3.className='s';c3.textContent=a.s;r.append(c1,c2,c3);$('rows').appendChild(r)});
+  $('end').classList.add('show');$('again').textContent=mode==='daily'?'Play an unlimited set':'Play another set'}
+$('share').addEventListener('click',async()=>{
+  const tot=answers.reduce((t,a)=>t+a.s,0);
+  const txt=`Halfway ${mode==='daily'?'#'+dayNum:'Unlimited'} ${tot}/700\n${answers.map(a=>grade(a.s)).join('')}`;
+  try{await navigator.clipboard.writeText(txt);$('share').textContent='Copied'}catch(e){$('share').textContent='Copy failed';$('endS').textContent=txt}
+  setTimeout(()=>$('share').textContent='Copy result',1800)});
+function setMode(m){mode=m;$('mDaily').setAttribute('aria-pressed',m==='daily');$('mFree').setAttribute('aria-pressed',m==='free');
+  if(m==='daily'){set=dailySet();answers=store.answers||[];$('dayLabel').textContent=`Daily #${dayNum}`}
+  else{set=freeSet();answers=[];$('dayLabel').textContent='Unlimited'}
+  idx=answers.length;showPair()}
+$('mDaily').addEventListener('click',()=>setMode('daily'));$('mFree').addEventListener('click',()=>setMode('free'));
+$('again').addEventListener('click',()=>setMode('free'));
+
+function pushCrowd(){if(!db||!uid)return;const d={...((lastMine&&lastMine.d)||{})};d[crowdKey]=answers.map(a=>a&&!a.out?{w:a.w,pos:a.pos}:null);
+  for(const k of Object.keys(d))if(k<crowdKey&&Object.keys(d).length>14)delete d[k];
+  lastMine={d};db.doc('plays/'+uid).set({d}).catch(()=>{})}
+showPair();
+(async()=>{$('sub').disabled=true;$('msg').textContent='Loading the word model…';
+  try{const {pipeline,env}=await import(LIB);env.allowLocalModels=false;
+    embed=await pipeline('feature-extraction',MODEL,{dtype:'q8',progress_callback:p=>{if(p.status==='progress'&&p.file&&p.file.endsWith('.onnx'))$('msg').textContent=`Loading the word model… ${Math.round(p.progress||0)}%`}});
+    await vec(['warm','up']);$('sub').disabled=false;$('msg').textContent='';
+    if(idx<set.length&&$('board').style.display!=='none'&&!$('res').classList.contains('show')){startTimer();$('w').focus()}
+  }catch(e){$('msg').textContent='The word model could not load. Check your connection and refresh the page.'}})();
+}
+</script>
+</body>
+</html>
